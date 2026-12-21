@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,8 +28,8 @@ public abstract class ContainerMenuMixin {
     private static final int OFFHAND_SLOT = 40;
 
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
-    private void shadowswap$onClick(int slotId, int button, ClickType clickType, Player player, CallbackInfo ci) {
-        if (!(player instanceof ServerPlayer sp) || clickType != ClickType.PICKUP) return;
+    private void shadowswap$onClick(int slotId, int button, ContainerInput clickType, Player player, CallbackInfo ci) {
+        if (!(player instanceof ServerPlayer sp) || clickType != ContainerInput.PICKUP) return;
         if (!ShadowMode.isArmed(sp.getUUID())) return;
 
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
