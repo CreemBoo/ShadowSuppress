@@ -3,12 +3,16 @@
   "id": "shadowswap",
   "version": "${version}",
   "name": "ShadowSwap",
-  "description": "Adds /shadowswap: does a Java-style hotbar swap into the container you're looking at, so Bedrock (Geyser) players can do item shadowing with update suppression.",
+  "description": "Lets Bedrock (Geyser) players do Java-style item shadowing with update suppression.",
   "license": "MIT",
   "environment": "*",
+  "entrypoints": {
+    "main": ["za.shadowswap.ShadowSwapMod"]
+  },
   "mixins": ["shadowswap.mixins.json"],
   "depends": {
     "fabricloader": ">=0.19.0",
-    "minecraft": "26.3.x"
+    "minecraft": "26.3.x",
+    "fabric-api": "*"
   }
 }
