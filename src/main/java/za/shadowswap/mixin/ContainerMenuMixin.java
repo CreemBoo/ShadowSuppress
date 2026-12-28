@@ -1,6 +1,5 @@
 package za.shadowswap.mixin;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import za.shadowswap.ShadowLinks;
 
 /**
- * Automatic, no command needed.
+ * Automatic, no command needed, no chat message.
  *
  * Whenever a player places a whole stack from their cursor into an EMPTY slot of a
  * block container (barrel, chest, shulker box...) while their offhand is empty,
@@ -64,8 +63,6 @@ public abstract class ContainerMenuMixin {
             if (slot.container instanceof BlockEntity be) {
                 ShadowLinks.register(sp, be, slot.getContainerSlot(), carried);
             }
-            sp.sendSystemMessage(Component.literal(
-                    "[ShadowSwap] Suppressed! Item is now in the container AND your offhand. Close and reopen to check."));
         } else {
             inv.setItem(OFFHAND_SLOT, ItemStack.EMPTY);
         }
