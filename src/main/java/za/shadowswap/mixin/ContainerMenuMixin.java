@@ -8,20 +8,24 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import za.shadowswap.ShadowMode;
+import za.shadowswap.ShadowLinks;
 
 /**
- * After /shadowswap arm, the next time you place an item from your cursor into an
- * EMPTY slot of a barrel/chest, it's done the "Java swap" way:
- *   1. the item goes to your offhand
+ * Automatic, no command needed.
+ *
+ * Whenever a player places a whole stack from their cursor into an EMPTY slot of a
+ * block container (barrel, chest, shulker box...) while their offhand is empty,
+ * the placement is done the "Java swap" way:
+ *   1. the item goes to the offhand
  *   2. the item is written into the container (comparators update -> suppressor)
- *   3. the item is removed from your offhand
- * If suppression interrupts step 2, step 3 never happens and the same item is
- * in your offhand AND the container: shadowed. Otherwise it's a normal move.
+ *   3. the item is removed from the offhand
+ * Normally that's identical to a normal placement. If update suppression interrupts
+ * step 2, step 3 never happens: the same item is in the offhand AND the container.
  */
 @Mixin(AbstractContainerMenu.class)
 public abstract class ContainerMenuMixin {
@@ -29,25 +33,21 @@ public abstract class ContainerMenuMixin {
 
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
     private void shadowswap$onClick(int slotId, int button, ContainerInput clickType, Player player, CallbackInfo ci) {
-        if (!(player instanceof ServerPlayer sp) || clickType != ContainerInput.PICKUP) return;
-        if (!ShadowMode.isArmed(sp.getUUID())) return;
+        if (!(player instanceof ServerPlayer sp) || clickType != ContainerInput.PICKUP || button != 0) return;
 
         AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
         if (slotId < 0 || slotId >= menu.slots.size()) return;
         Slot slot = menu.slots.get(slotId);
-        if (slot.container instanceof Inventory) return; // only the barrel/chest part
+        if (!(slot.container instanceof BlockEntity)) return; // only barrels, chests, shulkers, etc.
 
         ItemStack carried = menu.getCarried();
         if (carried.isEmpty() || slot.hasItem() || !slot.mayPlace(carried)) return;
+        if (carried.getCount() > slot.getMaxStackSize(carried)) return;
 
         Inventory inv = sp.getInventory();
-        if (!inv.getItem(OFFHAND_SLOT).isEmpty()) {
-            sp.sendSystemMessage(Component.literal("[ShadowSwap] Empty your offhand first."));
-            return;
-        }
+        if (!inv.getItem(OFFHAND_SLOT).isEmpty()) return; // offhand busy: act normally
 
         ci.cancel();
-        ShadowMode.consume(sp.getUUID());
 
         menu.setCarried(ItemStack.EMPTY);
         inv.setItem(OFFHAND_SLOT, carried);
@@ -60,13 +60,14 @@ public abstract class ContainerMenuMixin {
             suppressed = true;
         }
 
-        if (!suppressed) {
-            inv.setItem(OFFHAND_SLOT, ItemStack.EMPTY);
-            sp.sendSystemMessage(Component.literal(
-                    "[ShadowSwap] Suppressor did NOT fire - item was just moved. Check your wiring."));
-        } else {
+        if (suppressed) {
+            if (slot.container instanceof BlockEntity be) {
+                ShadowLinks.register(sp, be, slot.getContainerSlot(), carried);
+            }
             sp.sendSystemMessage(Component.literal(
                     "[ShadowSwap] Suppressed! Item is now in the container AND your offhand. Close and reopen to check."));
+        } else {
+            inv.setItem(OFFHAND_SLOT, ItemStack.EMPTY);
         }
         menu.broadcastFullState();
     }
