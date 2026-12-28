@@ -102,6 +102,7 @@ public final class ShadowSwapCommand {
             container.setItem(target, held);
             container.setChanged();
         } catch (Throwable t) {
+            ShadowLinks.register(player, be, target, held);
             source.sendSuccess(() -> Component.literal(
                     "Suppressed! The item is now in the container AND your slot."), false);
             return 1;
