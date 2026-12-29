@@ -1,6 +1,7 @@
 package za.shadowswap.mixin;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -12,6 +13,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import za.shadowswap.ShadowLinks;
 
 /**
@@ -67,5 +69,12 @@ public abstract class ContainerMenuMixin {
             inv.setItem(OFFHAND_SLOT, ItemStack.EMPTY);
         }
         menu.broadcastFullState();
+    }
+
+    // Before any comparator reads a container, re-join a moved shadow item so the
+    // comparator doesn't see a fake "empty" slot while you move the totem around.
+    @Inject(method = "getRedstoneSignalFromContainer", at = @At("HEAD"))
+    private static void shadowswap$beforeComparatorRead(Container container, CallbackInfoReturnable<Integer> cir) {
+        if (container != null) ShadowLinks.relinkNow(container);
     }
 }
