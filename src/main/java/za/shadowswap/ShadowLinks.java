@@ -33,8 +33,9 @@ import java.util.UUID;
  * player's inventory and puts that exact same item object back into the
  * container slot, re-joining the two.
  *
- * When the shared item is used up (totem pops), the container slot becomes
- * empty: the mod updates nearby comparators straight away and forgets the link.
+ * You can move the linked item around your inventory: if the link breaks while you still have it, the mod
+ * re-joins it instead of firing. Only when the barrel copy is gone AND you no
+ * longer have the item (it popped) does it update the comparators and forget the link.
  */
 public final class ShadowLinks {
     private static final String KEY = "shadowswap_id";
@@ -121,28 +122,37 @@ public final class ShadowLinks {
                 links.remove(link); changed = true; continue; // container gone
             }
 
+            ServerPlayer player = server.getPlayerList().getPlayer(UUID.fromString(link.player));
+            if (player == null) continue; // offline: decide when they're back
+
             ItemStack inBox = container.getItem(link.slot);
-            if (inBox.isEmpty()) {
-                // Shared item used up (e.g. totem popped): wake up comparators, forget link.
-                try { container.setChanged(); } catch (Throwable ignored) {}
-                links.remove(link); changed = true; continue;
-            }
-            if (!link.id.equals(idOf(inBox))) {
+            if (!inBox.isEmpty() && !link.id.equals(idOf(inBox))) {
                 links.remove(link); changed = true; continue; // someone swapped the item out
             }
 
-            ServerPlayer player = server.getPlayerList().getPlayer(UUID.fromString(link.player));
-            if (player == null) continue; // offline: re-link when they're back
-
+            // Find the tagged item on the player: inventory, or held on the cursor mid-move.
+            ItemStack mine = ItemStack.EMPTY;
             Inventory inv = player.getInventory();
             for (int i = 0; i < inv.getContainerSize(); i++) {
-                ItemStack mine = inv.getItem(i);
-                if (link.id.equals(idOf(mine))) {
-                    if (mine != inBox) {
-                        try { container.setItem(link.slot, mine); } catch (Throwable ignored) {}
-                    }
-                    break;
+                if (link.id.equals(idOf(inv.getItem(i)))) { mine = inv.getItem(i); break; }
+            }
+            if (mine.isEmpty() && link.id.equals(idOf(player.containerMenu.getCarried()))) {
+                mine = player.containerMenu.getCarried();
+            }
+
+            if (!mine.isEmpty()) {
+                // Player still has it (maybe moved it to another slot): re-join, don't fire.
+                if (mine != inBox) {
+                    try { container.setItem(link.slot, mine); } catch (Throwable ignored) {}
                 }
+                continue;
+            }
+
+            if (inBox.isEmpty()) {
+                // Player no longer has it and the barrel copy is gone: it popped.
+                // Wake up the comparators so the stasis fires, then forget the link.
+                try { container.setChanged(); } catch (Throwable ignored) {}
+                links.remove(link); changed = true;
             }
         }
         if (changed) save();
