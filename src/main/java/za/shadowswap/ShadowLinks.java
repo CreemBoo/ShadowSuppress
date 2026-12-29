@@ -103,6 +103,41 @@ public final class ShadowLinks {
         return data.copyTag().getStringOr(KEY, "");
     }
 
+    /** The tagged item the player still has: inventory, or on the cursor mid-move. */
+    private static ItemStack findOnPlayer(ServerPlayer player, String id) {
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (id.equals(idOf(inv.getItem(i)))) return inv.getItem(i);
+        }
+        ItemStack carried = player.containerMenu.getCarried();
+        if (id.equals(idOf(carried))) return carried;
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Called right before a comparator reads a container. If the linked slot looks
+     * empty only because the player moved the item to another slot, re-join it first,
+     * so the comparator never sees a fake "empty" and the stasis doesn't fire.
+     */
+    public static void relinkNow(Container container) {
+        if (links.isEmpty() || !(container instanceof BlockEntity be)) return;
+        if (!(be.getLevel() instanceof ServerLevel level)) return;
+        String dim = level.dimension().toString();
+        long pos = be.getBlockPos().asLong();
+        for (Link link : links) {
+            if (link.pos != pos || !link.dimension.equals(dim)) continue;
+            if (link.slot >= container.getContainerSize()) continue;
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(UUID.fromString(link.player));
+            if (player == null) continue;
+            ItemStack inBox = container.getItem(link.slot);
+            if (!inBox.isEmpty() && !link.id.equals(idOf(inBox))) continue;
+            ItemStack mine = findOnPlayer(player, link.id);
+            if (!mine.isEmpty() && mine != inBox) {
+                try { container.setItem(link.slot, mine); } catch (Throwable ignored) {}
+            }
+        }
+    }
+
     public static void tick(MinecraftServer server) {
         if (++tickCounter < 20 || links.isEmpty()) return;
         tickCounter = 0;
@@ -130,15 +165,7 @@ public final class ShadowLinks {
                 links.remove(link); changed = true; continue; // someone swapped the item out
             }
 
-            // Find the tagged item on the player: inventory, or held on the cursor mid-move.
-            ItemStack mine = ItemStack.EMPTY;
-            Inventory inv = player.getInventory();
-            for (int i = 0; i < inv.getContainerSize(); i++) {
-                if (link.id.equals(idOf(inv.getItem(i)))) { mine = inv.getItem(i); break; }
-            }
-            if (mine.isEmpty() && link.id.equals(idOf(player.containerMenu.getCarried()))) {
-                mine = player.containerMenu.getCarried();
-            }
+            ItemStack mine = findOnPlayer(player, link.id);
 
             if (!mine.isEmpty()) {
                 // Player still has it (maybe moved it to another slot): re-join, don't fire.
